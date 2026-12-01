@@ -1,3 +1,4 @@
+import { maxImageSrcLength } from "@/lib/inspector/media";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ChatMessage, ChatSession, ChatStore, ChatToolImage, ChatToolUse } from "@/lib/chat/types";
 
@@ -161,7 +162,7 @@ function mapTool(row: ToolRow): ChatToolUse[] {
 }
 
 function mapImage(row: ImageRow): ChatToolImage[] {
-  if (!row.src.startsWith("data:image/") || row.src.length > 700_000) return [];
+  if (!row.src.startsWith("data:image/") || row.src.length > maxImageSrcLength) return [];
   return [{ mimeType: row.mime_type, src: row.src }];
 }
 

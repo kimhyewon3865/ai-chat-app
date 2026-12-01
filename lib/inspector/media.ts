@@ -3,6 +3,8 @@ export type RenderedImage = {
   mimeType: string;
 };
 
+export const maxImageSrcLength = 4_000_000;
+
 const imageMime = /^image\/[a-z0-9.+-]+$/i;
 const base64Pattern = /^[A-Za-z0-9+/]+={0,2}$/;
 

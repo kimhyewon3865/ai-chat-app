@@ -1,3 +1,4 @@
+import { maxImageSrcLength } from "@/lib/inspector/media";
 import type { ChatMessage, ChatSession, ChatStore, ChatToolUse } from "@/lib/chat/types";
 
 const maxMessages = 40;
@@ -144,7 +145,7 @@ function normalizeTools(value: unknown) {
     const images = Array.isArray(tool.images)
       ? tool.images.flatMap((image) => {
           if (!image || typeof image.mimeType !== "string" || typeof image.src !== "string") return [];
-          if (!image.src.startsWith("data:image/") || image.src.length > 700_000) return [];
+          if (!image.src.startsWith("data:image/") || image.src.length > maxImageSrcLength) return [];
           return [{ mimeType: image.mimeType, src: image.src }];
         })
       : undefined;

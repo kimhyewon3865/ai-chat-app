@@ -1,5 +1,5 @@
 import type { FunctionDeclaration } from "@google/genai";
-import { collectImages, previewJson } from "@/lib/inspector/media";
+import { collectImages, maxImageSrcLength, previewJson } from "@/lib/inspector/media";
 import { mapMcpError } from "@/lib/inspector/errors";
 import { readSessionRecord } from "@/lib/inspector/session";
 import type { JsonSchema } from "@/lib/inspector/types";
@@ -60,7 +60,7 @@ export async function callMcpTool(
     );
     const images = collectImages(result)
       .slice(0, 2)
-      .filter((image) => image.src.length <= 700_000)
+      .filter((image) => image.src.length <= maxImageSrcLength)
       .map((image) => ({ mimeType: image.mimeType, src: image.src }));
     const failed = isRecord(result) && result.isError === true;
     return { ok: !failed, text: clip(previewJson(result)), images };

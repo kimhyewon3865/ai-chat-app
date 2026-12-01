@@ -26,11 +26,6 @@ export function ToolCard({ tool }: { tool: ChatToolUse }) {
         </dl>
       )}
       {tool.status === "running" ? <p className="text-xs text-muted-foreground">도구를 실행하는 중입니다.</p> : null}
-      {tool.resultText ? (
-        <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] leading-relaxed">
-          {tool.resultText}
-        </pre>
-      ) : null}
       {tool.images?.map((image, index) => (
         <figure key={`${tool.id}-${index}`} className="flex flex-col gap-1">
           {/* Tool images arrive as data URLs, which next/image does not optimize. */}
@@ -43,6 +38,11 @@ export function ToolCard({ tool }: { tool: ChatToolUse }) {
           <figcaption className="font-mono text-[11px] text-muted-foreground">{image.mimeType}</figcaption>
         </figure>
       ))}
+      {tool.resultText ? (
+        <pre className="max-h-40 overflow-auto rounded-md bg-muted p-2 font-mono text-[11px] leading-relaxed">
+          {tool.resultText}
+        </pre>
+      ) : null}
     </article>
   );
 }
