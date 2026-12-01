@@ -76,7 +76,7 @@ export function SessionList({
         </ul>
       </nav>
       <p className="border-t border-sidebar-border px-3 py-2 text-xs text-muted-foreground">
-        대화는 연결된 Supabase 프로젝트에 저장됩니다. 민감한 정보는 입력하지 마세요.
+        대화는 로그인한 계정에만 저장됩니다. 민감한 정보는 입력하지 마세요.
       </p>
     </aside>
   );

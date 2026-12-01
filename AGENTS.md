@@ -22,7 +22,8 @@
 - Gemini와 MCP 호출은 서버에서만 한다. 클라이언트에서 해당 엔드포인트를 직접 호출하지 않는다.
 - 비밀값은 `.env.local`에만 둔다 (`GEMINI_API_KEY`, `GEMINI_MODEL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`). 키를 하드코딩하거나 `.env*`를 커밋하지 않는다.
 - 채팅 목록은 Supabase에 둔다. 스키마 변경은 Supabase MCP의 `apply_migration`으로 한다. ORM은 두지 않는다.
-- 채팅은 `localStorage`에 두지 않는다. 인스펙터의 서버 목록만 `sessionStorage`에 둔다. API 키와 토큰은 브라우저 저장소에 넣지 않는다.
+- 채팅은 이메일로 로그인한 사용자만 사용한다. 채팅방 소유자는 `chat_sessions.user_id`이고, 활성 대화는 사용자별 `chat_settings`에 둔다. RLS는 `authenticated`의 `auth.uid()`만 통과한다.
+- 채팅은 `localStorage`에 두지 않는다. 로그인 세션 쿠키는 `@supabase/ssr`이 유지한다. 인스펙터의 서버 목록만 `sessionStorage`에 둔다. API 키와 토큰은 브라우저 저장소에 넣지 않는다.
 - 요청된 범위만 구현한다. 전역 스토어, 인증, 별도 백엔드는 태스크가 요구할 때만 도입한다.
 - 소스 파일은 500줄을 넘기지 않는다. 책임을 나눠 분리한다.
 
@@ -50,7 +51,7 @@
 
 스택: Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind CSS 4, shadcn/ui (`base-nova`, Base UI), Lucide, pnpm.
 
-화면은 왼쪽 대화 목록, 사용자·어시스턴트 버블이 있는 타임라인, 하단 입력창으로 구성한다. 첫 스트림 청크가 빨리 보여야 한다. 대화는 Supabase에 남으므로 민감한 정보를 입력하지 않도록 경고한다.
+화면은 이메일 로그인 뒤에 왼쪽 대화 목록, 사용자·어시스턴트 버블이 있는 타임라인, 하단 입력창으로 구성한다. 첫 스트림 청크가 빨리 보여야 한다. 대화는 로그인한 사용자의 Supabase 행으로 남으므로 민감한 정보를 입력하지 않도록 경고한다.
 
 기본 프로바이더는 Gemini다. 배포 대상은 Vercel이며, 호스트를 바꿀 때는 SSE가 동작하는지 확인한다.
 

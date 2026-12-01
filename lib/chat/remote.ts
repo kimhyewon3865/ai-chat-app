@@ -13,9 +13,9 @@ const sessionSelect = `
   )
 `;
 
-export async function fetchStore(client: SupabaseClient): Promise<ChatStore> {
+export async function fetchStore(client: SupabaseClient, userId: string): Promise<ChatStore> {
   const [settings, sessions] = await Promise.all([
-    client.from("chat_settings").select("active_session_id").eq("id", 1).maybeSingle(),
+    client.from("chat_settings").select("active_session_id").eq("user_id", userId).maybeSingle(),
     client.from("chat_sessions").select(sessionSelect).order("updated_at", { ascending: false }).limit(30),
   ]);
   if (settings.error) throw settings.error;
@@ -30,7 +30,7 @@ export async function fetchStore(client: SupabaseClient): Promise<ChatStore> {
   return { activeId, sessions: mapped };
 }
 
-export async function persistStore(client: SupabaseClient, previous: ChatStore, next: ChatStore) {
+export async function persistStore(client: SupabaseClient, userId: string, previous: ChatStore, next: ChatStore) {
   const nextIds = new Set(next.sessions.map((session) => session.id));
   const removed = previous.sessions.filter((session) => !nextIds.has(session.id)).map((session) => session.id);
   if (removed.length > 0) {
@@ -41,20 +41,22 @@ export async function persistStore(client: SupabaseClient, previous: ChatStore, 
   for (const session of next.sessions) {
     const before = previous.sessions.find((item) => item.id === session.id);
     if (before && sameSession(before, session)) continue;
-    await replaceSession(client, session);
+    await replaceSession(client, userId, session);
   }
 
   if (previous.activeId !== next.activeId) {
-    const { error } = await client
-      .from("chat_settings")
-      .upsert({ id: 1, active_session_id: next.activeId || null });
+    const { error } = await client.from("chat_settings").upsert({
+      user_id: userId,
+      active_session_id: next.activeId || null,
+    });
     if (error) throw error;
   }
 }
 
-async function replaceSession(client: SupabaseClient, session: ChatSession) {
+async function replaceSession(client: SupabaseClient, userId: string, session: ChatSession) {
   const { error: sessionError } = await client.from("chat_sessions").upsert({
     id: session.id,
+    user_id: userId,
     title: session.title,
     updated_at: session.updatedAt,
   });

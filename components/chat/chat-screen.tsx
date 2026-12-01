@@ -10,7 +10,9 @@ import { touchInspectorConnections } from "@/lib/inspector/browser-api";
 import { readInspectorSnapshot } from "@/lib/inspector/persistence";
 import { ChatRequestError, streamChat } from "@/lib/chat/stream";
 import {
+  activateChatUser,
   createSession,
+  deactivateChatUser,
   deleteSession,
   getServerStorageStatusSnapshot,
   getServerStoreSnapshot,
@@ -26,6 +28,9 @@ import type { ChatMessage, ChatToolUse } from "@/lib/chat/types";
 
 type ChatScreenProps = {
   model: string;
+  userId: string;
+  email: string;
+  onSignOut: () => void;
 };
 
 function subscribeToNothing() {
@@ -40,7 +45,7 @@ function serverReady() {
   return false;
 }
 
-export function ChatScreen({ model }: ChatScreenProps) {
+export function ChatScreen({ model, userId, email, onSignOut }: ChatScreenProps) {
   const raw = useSyncExternalStore(subscribe, getStoreSnapshot, getServerStoreSnapshot);
   const statusSnapshot = useSyncExternalStore(
     subscribe,
@@ -63,6 +68,11 @@ export function ChatScreen({ model }: ChatScreenProps) {
   const connectedCount = hydrated
     ? readInspectorSnapshot().servers.filter((server) => server.connectionId).length
     : 0;
+
+  useEffect(() => {
+    activateChatUser(userId);
+    return () => deactivateChatUser();
+  }, [userId]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: "end" });
@@ -242,9 +252,17 @@ function stop() {
             {connectedCount > 0 ? ` · MCP 서버 ${connectedCount}개` : ""}
           </p>
         </div>
-        <Link href="/inspector" className={buttonVariants({ variant: "outline", size: "sm" })}>
-          인스펙터
-        </Link>
+        <div className="flex items-center gap-2">
+          <span className="hidden max-w-40 truncate text-sm text-muted-foreground sm:inline" title={email}>
+            {email}
+          </span>
+          <button type="button" className={buttonVariants({ variant: "outline", size: "sm" })} onClick={onSignOut}>
+            로그아웃
+          </button>
+          <Link href="/inspector" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            인스펙터
+          </Link>
+        </div>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 ? (

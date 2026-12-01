@@ -2,6 +2,7 @@ import { runChatTurn } from "@/lib/chat/agent";
 import { chatError, isAbortError, mapUpstreamError } from "@/lib/chat/errors";
 import type { ChatTurn } from "@/lib/chat/types";
 import { getGeminiConfig } from "@/lib/gemini";
+import { readRequestUser } from "@/lib/supabase/server";
 
 const maxMessages = 40;
 const maxChars = 8_000;
@@ -9,6 +10,11 @@ const maxChars = 8_000;
 export const maxDuration = 120;
 
 export async function POST(request: Request) {
+  const user = await readRequestUser();
+  if (!user) {
+    return Response.json(chatError("forbidden", "로그인한 뒤에 대화를 보낼 수 있습니다."), { status: 401 });
+  }
+
   const config = getGeminiConfig();
   if (!config) {
     return Response.json(

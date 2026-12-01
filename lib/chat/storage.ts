@@ -10,8 +10,6 @@ import {
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import type { ChatMessage, ChatStore } from "@/lib/chat/types";
 
-const storageKey = "ai-chat-app:sessions";
-const legacyKey = "ai-chat-app:session";
 const listeners = new Set<() => void>();
 
 let memory: ChatStore = { activeId: "", sessions: [] };
@@ -19,7 +17,7 @@ let persisted: ChatStore = { activeId: "", sessions: [] };
 let raw = "";
 let status = "loading";
 let notice = "";
-let started = false;
+let userId: string | null = null;
 let timer: number | null = null;
 let chain: Promise<void> = Promise.resolve();
 
@@ -32,7 +30,6 @@ export function subscribe(listener: () => void) {
 
 export function getStoreSnapshot() {
   if (typeof window === "undefined") return "";
-  ensure();
   return raw;
 }
 
@@ -42,7 +39,6 @@ export function getServerStoreSnapshot() {
 
 export function getStorageStatusSnapshot() {
   if (typeof window === "undefined") return "loading";
-  ensure();
   return notice ? `${status}|${notice}` : status;
 }
 
@@ -69,6 +65,26 @@ export function readStore() {
 
 export function readMessages() {
   return memory.sessions.find((session) => session.id === memory.activeId)?.messages ?? [];
+}
+
+export function activateChatUser(id: string) {
+  if (userId === id) return;
+  userId = id;
+  resetMemory();
+  status = "loading";
+  notice = "";
+  publish();
+  void load();
+}
+
+export function deactivateChatUser() {
+  userId = null;
+  resetMemory();
+  status = "loading";
+  notice = "";
+  if (timer !== null) window.clearTimeout(timer);
+  timer = null;
+  publish();
 }
 
 export function saveSessionMessages(sessionId: string, messages: ChatMessage[]) {
@@ -122,15 +138,10 @@ export function deleteSession(id: string) {
   });
 }
 
-function ensure() {
-  if (started) return;
-  started = true;
-  void load();
-}
-
 async function load() {
+  const id = userId;
   const client = getBrowserSupabase();
-  if (!client) {
+  if (!id || !client) {
     status = "unavailable";
     notice = "채팅 저장소 설정이 없습니다.";
     publish();
@@ -138,25 +149,21 @@ async function load() {
   }
 
   try {
-    let store = settleStore(await fetchStore(client));
+    let store = settleStore(await fetchStore(client, id));
+    if (userId !== id) return;
     if (store.sessions.length === 0) {
-      const imported = readLocalStore();
-      if (imported) {
-        await persistStore(client, store, imported);
-        clearLocal();
-        store = imported;
-      } else {
-        const session = emptySession();
-        store = { activeId: session.id, sessions: [session] };
-        await persistStore(client, { activeId: "", sessions: [] }, store);
-      }
+      const session = emptySession();
+      store = { activeId: session.id, sessions: [session] };
+      await persistStore(client, id, { activeId: "", sessions: [] }, store);
     }
+    if (userId !== id) return;
     memory = store;
     persisted = store;
     raw = serializeStore(store);
     status = "ready";
     notice = "";
   } catch {
+    if (userId !== id) return;
     status = "unavailable";
     notice = "대화를 불러오지 못했습니다.";
   }
@@ -167,7 +174,7 @@ function commit(next: ChatStore) {
   memory = next;
   raw = serializeStore(next);
   publish();
-  if (status !== "ready") return;
+  if (status !== "ready" || !userId) return;
   const streaming = next.sessions.some((session) => session.messages.some((message) => message.status === "streaming"));
   if (!streaming) {
     if (timer !== null) window.clearTimeout(timer);
@@ -184,53 +191,33 @@ function commit(next: ChatStore) {
 
 function flush() {
   const client = getBrowserSupabase();
-  if (!client) return;
+  const id = userId;
+  if (!client || !id) return;
   chain = chain.then(async () => {
+    if (userId !== id) return;
     const target = memory;
     const base = persisted;
     if (serializeStore(target) === serializeStore(base)) return;
     try {
-      await persistStore(client, base, target);
+      await persistStore(client, id, base, target);
+      if (userId !== id) return;
       if (persisted === base) persisted = target;
       if (notice) {
         notice = "";
         publish();
       }
     } catch {
+      if (userId !== id) return;
       notice = "대화를 저장하지 못했습니다.";
       publish();
     }
   });
 }
 
-function readLocalStore() {
-  const current = readJson(localStorage.getItem(storageKey));
-  if (current) {
-    const store = settleStore(normalizeStore(current));
-    return store.sessions.some((session) => session.messages.length > 0) ? store : null;
-  }
-
-  const legacy = readJson(localStorage.getItem(legacyKey));
-  if (!legacy || typeof legacy !== "object" || !("messages" in legacy)) return null;
-  const session = emptySession();
-  session.messages = normalizeMessages(legacy.messages);
-  session.title = titleFrom(session.messages);
-  if (session.messages.length === 0) return null;
-  return settleStore({ activeId: session.id, sessions: [session] });
-}
-
-function clearLocal() {
-  localStorage.removeItem(storageKey);
-  localStorage.removeItem(legacyKey);
-}
-
-function readJson(value: string | null) {
-  if (!value) return null;
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return null;
-  }
+function resetMemory() {
+  memory = { activeId: "", sessions: [] };
+  persisted = { activeId: "", sessions: [] };
+  raw = "";
 }
 
 function publish() {
